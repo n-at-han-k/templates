@@ -23,6 +23,8 @@
         };
       in
       {
+        defaultPackage = gems;
+
         devShells.default = pkgs.mkShell {
           nativeBuildInputs = with pkgs; [
             pkg-config
