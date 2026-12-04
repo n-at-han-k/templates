@@ -35,7 +35,7 @@
         gobPack = (import ./gob-lang.nix).${system};
 
         gems = pkgs.bundlerEnv {
-          name = "gob-gems";
+          name = "default-gems";
           ruby = pkgs.ruby_4_0;
           gemfile = ./Gemfile;
           lockfile = ./Gemfile.lock;
