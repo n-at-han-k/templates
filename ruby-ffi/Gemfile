@@ -1,0 +1,9 @@
+source "https://rubygems.org"
+
+gem "ffi"
+gem "rake"
+
+group :development do
+  gem "rubocop"
+  gem "rubocop-nathank"
+end
