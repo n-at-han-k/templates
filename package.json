@@ -4,8 +4,9 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "sync-templates": "node scripts/sync-templates.mjs",
+    "dev": "npm run sync-templates && astro dev",
+    "build": "npm run sync-templates && astro build",
     "preview": "astro preview",
     "astro": "astro"
   },

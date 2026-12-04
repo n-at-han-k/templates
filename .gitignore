@@ -2,3 +2,6 @@ node_modules/
 dist/
 .astro/
 .DS_Store
+
+# Generated from latest GitHub main by `npm run sync-templates`
+src/data/templates.json
