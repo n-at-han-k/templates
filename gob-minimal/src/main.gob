@@ -1,0 +1,7 @@
+require "fmt"
+
+module Main
+  def main
+    fmt.Println("Yo, g!")
+  end
+end
