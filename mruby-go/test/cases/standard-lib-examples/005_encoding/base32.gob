@@ -1,0 +1,20 @@
+require "encoding/base32"
+require "fmt"
+require "log"
+
+module Main
+  def runBase32
+    src = Array[byte].("hello base32")
+
+    encoded = base32.StdEncoding.EncodeToString(src)
+    fmt.Println("std:  ", encoded)
+
+    decoded, err = base32.StdEncoding.DecodeString(encoded)
+    if err
+      log.Fatal(err)
+    end
+    fmt.Printf("decoded: %s\n", decoded)
+
+    fmt.Println("hex:  ", base32.HexEncoding.EncodeToString(src))
+  end
+end

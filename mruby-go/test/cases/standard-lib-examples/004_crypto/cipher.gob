@@ -1,0 +1,24 @@
+require "crypto/aes"
+require "crypto/cipher"
+require "crypto/rand"
+require "fmt"
+
+module Main
+  def runCipher
+    key = make(Array[byte], 16)
+    rand.Read(key)
+    block, _ = aes.NewCipher(key)
+
+    iv = make(Array[byte], block.BlockSize())
+    rand.Read(iv)
+
+    plaintext = Array[byte].("streaming plaintext")
+    ct = make(Array[byte], len(plaintext))
+    cipher.NewCTR(block, iv).XORKeyStream(ct, plaintext)
+
+    pt = make(Array[byte], len(ct))
+    cipher.NewCTR(block, iv).XORKeyStream(pt, ct)
+
+    fmt.Printf("ct: %x\npt: %s\n", ct, pt)
+  end
+end

@@ -1,0 +1,17 @@
+require "fmt"
+require "runtime/cgo"
+
+module Main
+  def runCGO
+    original = Hash[string, int].new("answer" => 42)
+
+    h = cgo.NewHandle(original)
+    defer h.Delete()
+
+    got = h.Value().(Hash[string, int])
+    fmt.Printf("handle: %d\n", uintptr(h))
+    fmt.Printf("value:  %v\n", got)
+    got["answer"] = 99
+    fmt.Printf("mutation visible on original: %v\n", original["answer"] == 99)
+  end
+end
