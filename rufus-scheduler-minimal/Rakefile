@@ -1,0 +1,22 @@
+require "rake"
+require "rufus-scheduler"
+
+Dir.glob("lib/tasks/**/*.rake").each { |r| import r }
+
+desc "Default: run"
+task default: [:run]
+
+desc "Run schedule"
+task :run do
+  Rufus::Scheduler.new.then do |run|
+    load "lib/schedule"
+    run.join
+  end
+end
+
+namespace :cleanup do
+  desc "Cleanup the expired items"
+  task :expired_items do
+    puts "All clean!"
+  end
+end
