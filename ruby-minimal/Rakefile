@@ -1,0 +1,84 @@
+require "rake"
+require "json"
+
+desc "Default: build"
+task default: [:build]
+
+desc "Build"
+task :build do
+  sh "ruby lib/main.rb"
+end
+
+namespace :test do
+  desc "Run tests"
+  task :unit do
+    puts "No tests yet! Add some"
+  end
+end
+
+namespace :ffi do
+  desc "Update ffi to latest version, refresh Gemfile.lock/gemset.nix, and write ffi.nix"
+  task :update do
+    latest = JSON.parse(`curl -fsSL https://rubygems.org/api/v1/gems/ffi.json`)["version"]
+    abort("Failed to determine latest ffi version") unless $?.success? && latest && !latest.empty?
+
+    gemfile = File.read("Gemfile")
+    if gemfile.match?(/^gem "ffi",\s*"[^"]+"/)
+      major_minor = latest.split(".").first(2).join(".")
+      updated = gemfile.sub(/^gem "ffi",\s*"~> [^"]+"/, "gem \"ffi\", \"~> #{major_minor}\"")
+      if updated != gemfile
+        File.write("Gemfile", updated)
+        puts "Updated Gemfile ffi pin to ~> #{major_minor}"
+      else
+        puts "Gemfile ffi pin already allows latest (#{latest})"
+      end
+    else
+      puts "Gemfile has no pinned ffi version; leaving as-is (latest is #{latest})"
+    end
+
+    env = {
+      "BUNDLE_GEMFILE" => File.expand_path("Gemfile"),
+      "BUNDLE_FROZEN" => "false"
+    }
+    cmd = "bundix -l --gemfile=Gemfile --lockfile=Gemfile.lock --gemset=gemset.nix"
+    if defined?(Bundler)
+      Bundler.with_unbundled_env { sh(env, cmd) }
+    else
+      sh(env, cmd)
+    end
+
+    lock = File.read("Gemfile.lock")
+    version = lock[/^    ffi \(([\d.]+)\)$/, 1]
+    abort("ffi version not found in Gemfile.lock") unless version
+
+    platforms = {
+      "x86_64-linux"   => "x86_64-linux-gnu",
+      "aarch64-linux"  => "aarch64-linux-gnu",
+      "aarch64-darwin" => "arm64-darwin",
+      "x86_64-darwin"  => "x86_64-darwin"
+    }
+
+    entries = platforms.map do |nix_system, gem_platform|
+      url = "https://rubygems.org/downloads/ffi-#{version}-#{gem_platform}.gem"
+      puts "Fetching #{url}"
+      hash = `nix-prefetch-url --type sha256 #{url}`.lines.last&.strip
+      abort("Failed to prefetch #{url}") unless $?.success? && hash && !hash.empty?
+
+      [nix_system, gem_platform, hash]
+    end
+
+    body = +"# Generated from Gemfile.lock by: rake ffi:update\n"
+    body << "# ffi #{version}\n"
+    body << "{\n"
+    entries.each do |nix_system, gem_platform, hash|
+      body << "  #{nix_system} = {\n"
+      body << "    platform = \"#{gem_platform}\";\n"
+      body << "    sha256 = \"#{hash}\";\n"
+      body << "  };\n"
+    end
+    body << "}\n"
+
+    File.write("ffi.nix", body)
+    puts "Wrote ffi.nix for ffi #{version}"
+  end
+end
