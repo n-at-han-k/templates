@@ -1,0 +1,26 @@
+require "fmt"
+require "os"
+require "runtime/coverage"
+
+module Main
+  def runCoverage
+    dir, _ = os.MkdirTemp("", "cover-")
+    defer os.RemoveAll(dir)
+
+    if err = coverage.WriteMetaDir(dir)
+      fmt.Println("WriteMetaDir:", err)
+    else
+      fmt.Println("wrote meta to", dir)
+    end
+
+    if err = coverage.WriteCountersDir(dir)
+      fmt.Println("WriteCountersDir:", err)
+    end
+
+    if err = coverage.ClearCounters()
+      fmt.Println("ClearCounters:", err)
+    end
+
+    fmt.Println("(rebuild with `go build -cover` for these to succeed)")
+  end
+end

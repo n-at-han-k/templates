@@ -1,0 +1,32 @@
+require "errors"
+require "fmt"
+require "os"
+
+module Main
+  var notFoundError = Struct.new(key: string) do
+    protected def Error # () -> string
+      return fmt.Sprintf("key %q not found", self.key)
+    end
+  end
+
+  def lookup(k) # (string) -> error
+    return @notFoundError.new(key: k)
+  end
+
+  def runErrors # ()
+    sentinel = errors.New("sentinel failure")
+    fmt.Println(sentinel)
+    wrapped = fmt.Errorf("during startup: %w", sentinel)
+    fmt.Println(wrapped)
+    fmt.Println("Is sentinel:", errors.Is(wrapped, sentinel))
+    err = lookup("missing")
+    var :nf, @@notFoundError
+
+    if errors.As(err, @nf)
+      fmt.Println("typed error, key:", nf.key)
+    end
+
+    _, err = os.Open("/definitely/not/there")
+    fmt.Println("file missing:", errors.Is(err, os.ErrNotExist))
+  end
+end

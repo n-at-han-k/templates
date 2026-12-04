@@ -1,0 +1,28 @@
+require "encoding/json/v2", json
+require "fmt"
+require "log"
+
+module Main
+  var v2article = Struct.new(
+    Title: string,        # `json:"title"`
+    # `json:"tags,omitzero"`
+    Tags:  Array[string],
+  )
+
+  def runJSONv2
+    a = v2article.new(Title: "Learning Go", Tags: Array[string].new("go", "v2"))
+
+    data, err = json.Marshal(a)
+    if err
+      log.Fatal(err)
+    end
+    fmt.Println("marshalled:", string(data))
+
+    var :back, v2article
+    if err = json.Unmarshal(data, @back)
+      log.Fatal(err)
+    end
+
+    fmt.Printf("parsed: %+v\n", back)
+  end
+end

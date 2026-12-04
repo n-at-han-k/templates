@@ -1,5 +1,5 @@
 {
-  description = "mruby";
+  description = "mruby-go";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -22,23 +22,43 @@
             fetchSubmodules = true;
           };
 
-          nativeBuildInputs = with pkgs; [
-            ruby
-            bison
-          ];
+          nativeBuildInputs = with pkgs; [ ruby bison ];
 
           dontConfigure = true;
 
+          # mruby reads its build description from a Ruby file, and this is the
+          # whole of it. prism/mrbgem is the C gem that hands Prism's AST to
+          # Ruby; it stays out of `src` so editing it does not refetch mruby.
+          #
+          # MRC_DEBUG is what keeps Prism's serializer. mruby-compiler
+          # otherwise compiles Prism with PRISM_BUILD_MINIMAL, which becomes
+          # PRISM_EXCLUDE_SERIALIZATION in prism/excludes.h and drops
+          # pm_serialize() -- the entry point Prism's Ruby AST is built from,
+          # and so what syntax_tree's parser ultimately stands on.
+          #
+          # mruby-encoding is here because that deserializer asks strings for
+          # #encoding and #force_encoding, which the default gembox omits.
+          buildConfig = pkgs.writeText "build_config.rb" ''
+            MRuby::Build.new do |conf|
+              conf.toolchain
+              conf.cc.defines << 'MRC_DEBUG'
+              conf.gembox 'default'
+              conf.gem core: 'mruby-encoding'
+              conf.gem '${./mruby}'
+            end
+          '';
+
           # Nix's stdenv sets LD=ld, but mruby's rake build uses $LD as the
           # link command; bare ld links without libc/crt. Use the cc driver.
-          buildPhase = ''
+          buildPhase = /* bash */ ''
             runHook preBuild
             export LD="$CC"
+            export MRUBY_CONFIG="$buildConfig"
             rake
             runHook postBuild
           '';
 
-          installPhase = ''
+          installPhase = /* bash */ ''
             runHook preInstall
             mkdir -p $out/lib $out/include $out/bin
             cp -r include/. $out/include/
@@ -47,6 +67,16 @@
             fi
             cp build/host/lib/*.a $out/lib/
             cp -r build/host/bin/. $out/bin/
+
+            # Prism's headers, so the gem can call the parser already linked
+            # into libmruby.a. mruby does not install these: it treats Prism as
+            # private to mruby-compiler. Two roots, because Prism is half
+            # generated -- the submodule ships headers, the template step
+            # writes ast.h and friends into the build root.
+            cp -r mrbgems/mruby-compiler/lib/prism/include/. $out/include/
+            if [ -d build/prism/include ]; then
+              cp -r build/prism/include/. $out/include/
+            fi
             runHook postInstall
           '';
         };
@@ -67,11 +97,11 @@
             mruby
           ];
 
-          shellHook = ''
+          shellHook = /* bash */ ''
             export MRUBY_ROOT="${mruby}"
             export CGO_CFLAGS="-I${mruby}/include"
             export CGO_LDFLAGS="-L${mruby}/lib -lmruby -lm"
-            echo "Loaded Go $(go version | awk '{print $3}') + mruby at $MRUBY_ROOT"
+            echo "Loaded Go $(go version | awk '{print $3}') + mruby (Prism) at $MRUBY_ROOT"
           '';
         };
       }

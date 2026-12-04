@@ -1,0 +1,29 @@
+require "fmt"
+require "net/http"
+require "net/http/cookiejar"
+require "net/url"
+
+module Main
+  def runCookieJar
+    jar, _ = cookiejar.New(nil)
+    u, _ = url.Parse("https://example.com/")
+
+    jar.SetCookies(u, Array[@@http.Cookie].new(
+      { Name => "session", Value => "abc123" },
+      { Name => "theme", Value => "dark" }
+    ))
+
+    jar.Cookies(u).each do |_, c|
+      fmt.Printf("  %s=%s\n", c.Name, c.Value)
+    end
+    fmt.Println("cookies for sibling site:", jar.Cookies(mustURL("https://other.example.org/")))
+  end
+
+  def mustURL(s) # (string) -> *url.URL
+    u, err = url.Parse(s)
+    if err
+      panic(err)
+    end
+    return u
+  end
+end

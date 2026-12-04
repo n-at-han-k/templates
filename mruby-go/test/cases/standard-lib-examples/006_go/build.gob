@@ -1,0 +1,17 @@
+require "fmt"
+require "go/build"
+require "log"
+
+module Main
+  def runBuild
+    pkg, err = build.Default.Import("fmt", "", 0)
+    if err
+      log.Fatal(err)
+    end
+
+    fmt.Println("import path:", pkg.ImportPath)
+    fmt.Println("directory:  ", pkg.Dir)
+    fmt.Println("go files:   ", pkg.GoFiles)
+    fmt.Println("imports:    ", pkg.Imports)
+  end
+end
