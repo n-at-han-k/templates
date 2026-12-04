@@ -4,70 +4,79 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+
+    # The wasm -> Go translator. Pinned to the revision go-mruby-pure's
+    # DEWASM_REVISION names: generated code is only reproducible against the
+    # translator that produced it.
+    dewasm = {
+      url = "github:dewasm/dewasm/c89662a8904df918477d680903141d5086f0e39c";
+      flake = false;
+    };
+
+    # The sibling template, for its mruby-wasm output: the same interpreter it
+    # builds natively, compiled to wasm32-wasi behind go-mruby-pure's guest
+    # ABI shim. Translating that is all this flake does.
+    mruby-go.url = "path:../mruby-go";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
+  outputs = { self, nixpkgs, flake-utils, dewasm, mruby-go }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
 
-        # syntax_tree is not in nixpkgs. It is pure Ruby (its only dependency
-        # is prettier_print), so bundlerEnv builds it from nix/gems, which
-        # bundix generated from nix/gems/Gemfile.lock.
-        #
-        # It is a CRuby tool: it parses with Ripper, which mruby does not
-        # have. It runs here, on the .rb files, not inside the interpreter.
-        rubyTools = pkgs.bundlerEnv {
-          name = "ruby-tools";
-          ruby = pkgs.ruby;
-          gemdir = ./nix/gems;
+        # A plain cargo workspace; the binary lives in crates/dewasm.
+        dewasmBin = pkgs.rustPlatform.buildRustPackage {
+          pname = "dewasm";
+          version = "0.1.0";
+          src = dewasm;
+          cargoLock.lockFile = "${dewasm}/Cargo.lock";
+          cargoBuildFlags = [ "-p" "dewasm" ];
+          # The workspace's tests want fixtures and a wasm toolchain.
+          doCheck = false;
         };
+
+        # The pure-Go interpreter: mruby-go's wasm, translated to Go. Nothing
+        # is compiled here -- the .wasm arrives built, and this is the one step
+        # that turns it into Go source.
+        #
+        # go-mruby-pure's own two src/vm.c patches are not involved. Both are
+        # performance work on the shape of the generated Go -- the send tail
+        # split out of mrb_vm_exec, and the program counter cached in a local
+        # -- and vm-split's header says a version bump needs the extraction
+        # redone against the new source rather than the patch rebased, which
+        # is borne out: 6 of their 15 hunks no longer apply. Behaviour does
+        # not depend on either.
+        mrubyvm = pkgs.runCommand "mrubyvm-gen"
+          {
+            nativeBuildInputs = [ dewasmBin pkgs.go ];
+          } ''
+            mkdir -p $out
+            dewasm ${mruby-go.packages.${system}.mruby-wasm}/mruby.wasm \
+              --target go --mode library --module-name Mrubyvm \
+              --data-file $out/mruby_gen.dat -o $out/mruby_gen.go
+            gofmt -w $out/mruby_gen.go
+          '';
       in
       {
-        devShells = {
-          # Everyday shell: the mruby interpreter arrives as generated Go
-          # source inside the go-mruby-pure module, so there is no C
-          # toolchain, no library to link, and nothing for cgo to do.
-          default = pkgs.mkShell {
-            packages = [
-              pkgs.go
-              pkgs.gopls
-              rubyTools # stree
-            ];
+        packages = {
+          default = mrubyvm;
+          mrubyvm = mrubyvm;
+          dewasm = dewasmBin;
+        };
 
-            shellHook = ''
-              export CGO_ENABLED=0
-              echo "Loaded Go $(go version | awk '{print $3}') (cgo disabled, pure-Go mruby) + stree $(stree version)"
-            '';
-          };
+        devShells.default = pkgs.mkShell {
+          packages = [ pkgs.go pkgs.gopls ];
 
-          # Only for regenerating mrubyvm/ from a different mruby -- see
-          # PRISM.md. This is the toolchain go-mruby-pure's own Makefile
-          # wants: zig cc compiles mruby to wasm32-wasi, host ruby+rake drive
-          # the mruby build and Prism's template generation, and dewasm
-          # translates the wasm to Go. dewasm is not packaged in nixpkgs, so
-          # cargo builds it from source and DEWASM_BIN points at the result.
-          regen = pkgs.mkShell {
-            packages = with pkgs; [
-              go
-              zig
-              ruby
-              rubyPackages.rake
-              cargo
-              rustc
-              binaryen # wasm-opt, only needed with WASM_OPT=1
-              perl # shasum, used by the Makefile's tarball check
-              curl
-              gnupatch
-              gnumake
-              gitMinimal
-            ];
-
-            shellHook = ''
-              echo "Regen shell: zig $(zig version), ruby $(ruby -e 'print RUBY_VERSION'), cargo $(cargo --version | awk '{print $2}')"
-              echo "Build dewasm, then: make DEWASM_BIN=/path/to/dewasm"
-            '';
-          };
+          # The interpreter is Go source in deps/go-mruby-pure/mrubyvm, so
+          # there is no C toolchain, no library to link and nothing for cgo to
+          # do. Refresh it with:
+          #
+          #   nix build .#mrubyvm
+          #   cp result/mruby_gen.* deps/go-mruby-pure/mrubyvm/
+          shellHook = ''
+            export CGO_ENABLED=0
+            echo "Loaded Go $(go version | awk '{print $3}') (cgo disabled, pure-Go mruby)"
+          '';
         };
       }
     );

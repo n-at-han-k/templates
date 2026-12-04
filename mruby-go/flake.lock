@@ -18,6 +18,22 @@
         "type": "github"
       }
     },
+    "go-mruby-pure": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1787620403,
+        "narHash": "sha256-9pDR4YX3l+Sja4tS/r9ZtY9+Jr3/8ny4AOSgftd5SZQ=",
+        "owner": "dewasm",
+        "repo": "go-mruby-pure",
+        "rev": "666358b31aaadfb6e52b1aa68ced6a0b31b74c8a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "dewasm",
+        "repo": "go-mruby-pure",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796087880,
@@ -37,6 +53,7 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
+        "go-mruby-pure": "go-mruby-pure",
         "nixpkgs": "nixpkgs"
       }
     },
