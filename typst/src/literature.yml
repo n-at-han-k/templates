@@ -1,0 +1,11 @@
+dependence:
+    type: Article
+    title: The program dependence graph and its use in optimization
+    author: ["Ferrante, Jeanne", "Ottenstein, Karl J.", "Warren, Joe D."]
+    date: 1987-07
+    doi: "10.1145/24039.24041"
+    parent:
+        type: Periodical
+        title: ACM Transactions on Programming Languages and Systems
+        volume: 9
+        issue: 3
