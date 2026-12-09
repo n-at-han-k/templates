@@ -1,0 +1,33 @@
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 2rem;
+  border-bottom: 1px solid #1e293b;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+a {
+  color: #7dd3fc;
+}
+
+code {
+  background: #1e293b;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.25rem;
+}

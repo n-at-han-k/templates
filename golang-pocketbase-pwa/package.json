@@ -1,0 +1,23 @@
+{
+  "name": "pocket-pwa-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.14.4",
+    "@signaldb/core": "^2.1.1",
+    "@signaldb/preact": "^2.0.0",
+    "preact": "^11.3.0",
+    "wouter-preact": "^3.13.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.17",
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

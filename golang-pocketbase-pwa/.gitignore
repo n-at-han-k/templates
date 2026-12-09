@@ -1,0 +1,7 @@
+result
+.direnv/
+pb_data/
+tmp/*
+tmp/.keep
+pocketbase
+node_modules/
