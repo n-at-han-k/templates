@@ -1,0 +1,15 @@
+{
+  "name": "deno-desktop-minimal",
+  "version": "0.1.0",
+  "exports": "./main.ts",
+  "tasks": {
+    "dev": "deno desktop --hmr --allow-env --allow-net main.ts"
+  },
+  "desktop": {
+    "app": {
+      "name": "Deno Desktop Minimal",
+      "identifier": "com.example.denodesktopminimal"
+    },
+    "backend": "webview"
+  }
+}
