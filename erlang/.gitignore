@@ -1,0 +1,4 @@
+.pre-commit-config.yaml
+result
+_build/
+rebar3.crashdump

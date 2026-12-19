@@ -25,7 +25,10 @@
           pythonPackages = pkgs.python3Packages;
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
           devShells.default = pkgs.mkShell {
             name = "python-venv";
             venvDir = "./.venv";

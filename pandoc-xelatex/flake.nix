@@ -20,7 +20,10 @@
           fonts = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
           packages.report = pkgs.stdenv.mkDerivation {
             name = "XelatexReport";
             src = ./.;

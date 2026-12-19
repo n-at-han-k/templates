@@ -144,7 +144,10 @@
           };
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
 
           packages.default = app;
           packages.deps = denoDeps;

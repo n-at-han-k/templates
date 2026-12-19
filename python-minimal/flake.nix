@@ -27,7 +27,10 @@
           buildInputs = with pkgs; [ ];
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
           devShells.default = pkgs.mkShell {
             inherit nativeBuildInputs buildInputs;
             packages = hooks.enabledPackages;

@@ -32,7 +32,10 @@
           hooks = config.pre-commit.settings;
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
 
           # Provide some binary packages for selected system types.
           packages.go-hello = pkgs.buildGoModule {

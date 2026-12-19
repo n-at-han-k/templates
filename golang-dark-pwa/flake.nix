@@ -41,7 +41,10 @@
           };
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
 
           packages.dark-pwa = pkgs.buildGoModule {
             pname = "dark-pwa";

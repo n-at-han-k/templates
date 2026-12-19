@@ -24,7 +24,10 @@
           naersk-lib = pkgs.callPackage inputs.naersk { };
         in
         {
-          pre-commit.settings.hooks.nixfmt.enable = true;
+          pre-commit = {
+            check.enable = true;
+            settings.hooks.nixfmt.enable = true;
+          };
           packages.default = naersk-lib.buildPackage ./.;
           devShells.default = pkgs.mkShell {
             buildInputs = with pkgs; [
