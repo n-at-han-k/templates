@@ -1,54 +1,78 @@
 {
   description = "A C++ template using cmake for nix";
 
-  inputs.utils.url = "github:numtide/flake-utils";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
-  outputs = {
-    self,
-    nixpkgs,
-    utils,
-  }:
-    utils.lib.eachDefaultSystem (
-      system: let
-        pkgs = import nixpkgs {inherit system;};
-      in {
-        packages.default = pkgs.stdenv.mkDerivation {
-          pname = "template";
-          version = "0.1.0";
+  outputs =
+    inputs@{ self, flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      perSystem =
+        { config, pkgs, ... }:
+        let
+          hooks = config.pre-commit.settings;
+        in
+        {
+          pre-commit.settings.hooks.nixfmt.enable = true;
 
-          src = ./.;
+          packages.default = pkgs.stdenv.mkDerivation {
+            pname = "template";
+            version = "0.1.0";
 
-          nativeBuildInputs = with pkgs; [
-            cmake
-          ];
+            src = ./.;
 
-          buildInputs = [];
+            nativeBuildInputs = with pkgs; [
+              cmake
+            ];
 
-          cmakeFlags = [];
+            buildInputs = [ ];
 
-          meta = with pkgs.lib; {
-            homepage = "https://github.com/MordragT/nix-templates/tree/master/cpp";
-            description = "A C++ template using cmake for nix";
-            licencse = licenses.mit;
-            platforms = platforms.all;
-            maintainers = with maintainers; [mordrag];
+            cmakeFlags = [ ];
+
+            meta = with pkgs.lib; {
+              homepage = "https://github.com/MordragT/nix-templates/tree/master/cpp";
+              description = "A C++ template using cmake for nix";
+              licencse = licenses.mit;
+              platforms = platforms.all;
+              maintainers = with maintainers; [ mordrag ];
+            };
           };
-        };
 
-        devShells.default = pkgs.mkShell rec {
-          buildInputs = with pkgs; [
-            just
-            stdenv.cc.cc
-            cmake
-          ];
-
-          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
+          devShells.default =
+            let
+              buildInputs = with pkgs; [
+                just
+                stdenv.cc.cc
+                cmake
+              ];
+            in
+            pkgs.mkShell {
+              inherit buildInputs;
+              packages = hooks.enabledPackages;
+              LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
+              shellHook = ''
+                ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+                ${hooks.package}/bin/prek install \
+                  --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                  -c .pre-commit-config.yaml -t pre-commit >/dev/null
+              '';
+            };
         };
-      }
-    )
-    // {
-      overlays.default = self: pkgs: {
-        hello = self.packages."${pkgs.system}".hello;
+      flake = {
+        overlays.default = final: prev: {
+          hello = self.packages."${prev.system}".hello;
+        };
       };
     };
 }

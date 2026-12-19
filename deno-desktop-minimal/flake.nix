@@ -1,15 +1,16 @@
 {
   description = "Minimal Deno desktop (webview) app";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    inputs@{ flake-parts, ... }:
     let
-      # Only x86_64-linux has prebuilt hashes below; add more to `targets`.
-      systems = [ "x86_64-linux" ];
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-
       pname = "deno-desktop-minimal";
       version = "0.1.0";
 
@@ -19,11 +20,15 @@
         "--allow-net"
       ];
     in
-    {
-      packages = forAllSystems (
-        pkgs:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      # Only x86_64-linux has prebuilt hashes below; add more to `targets`.
+      systems = [ "x86_64-linux" ];
+      perSystem =
+        { config, pkgs, lib, self', ... }:
         let
-          inherit (pkgs) lib deno;
+          hooks = config.pre-commit.settings;
+          inherit (pkgs) deno;
 
           # `deno desktop` downloads two prebuilt artifacts at build time, which
           # the nix sandbox forbids, so fetch them here instead:
@@ -139,22 +144,25 @@
           };
         in
         {
-          default = app;
-          deps = denoDeps;
-        }
-      );
+          pre-commit.settings.hooks.nixfmt.enable = true;
 
-      apps = forAllSystems (pkgs: {
-        default = {
-          type = "app";
-          program = nixpkgs.lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-        };
-      });
+          packages.default = app;
+          packages.deps = denoDeps;
 
-      devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = [ pkgs.deno ];
+          apps.default = {
+            type = "app";
+            program = lib.getExe self'.packages.default;
+          };
+
+          devShells.default = pkgs.mkShell {
+            packages = [ pkgs.deno ] ++ hooks.enabledPackages;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
+          };
         };
-      });
     };
 }

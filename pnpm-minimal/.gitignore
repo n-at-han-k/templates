@@ -9,3 +9,4 @@ coverage/
 result
 result-*
 *.log
+.pre-commit-config.yaml

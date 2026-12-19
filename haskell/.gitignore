@@ -6,3 +6,4 @@ result*
 
 # Misc
 .direnv
+.pre-commit-config.yaml

@@ -1,36 +1,40 @@
 {
   description = "A Nix-flake-based Deno development environment";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
   outputs =
-    { self, ... }@inputs:
-    let
-      supportedSystems = [
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
       ];
-      forEachSupportedSystem =
-        f:
-        inputs.nixpkgs.lib.genAttrs supportedSystems (
-          system:
-          f {
-            inherit system;
-            pkgs = import inputs.nixpkgs { inherit system; };
-          }
-        );
-    in
-    {
-      devShells = forEachSupportedSystem (
-        { pkgs, system }:
+      perSystem =
+        { config, pkgs, ... }:
+        let
+          hooks = config.pre-commit.settings;
+        in
         {
-          default = pkgs.mkShellNoCC {
+          pre-commit.settings.hooks.nixfmt.enable = true;
+          devShells.default = pkgs.mkShellNoCC {
             packages = with pkgs; [
               deno
-            ];
+            ] ++ hooks.enabledPackages;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
           };
-        }
-      );
+        };
     };
 }

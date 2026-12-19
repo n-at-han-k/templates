@@ -64,3 +64,4 @@ dist/
 
 # Negation rule
 !pkg/controller/ 
+.pre-commit-config.yaml

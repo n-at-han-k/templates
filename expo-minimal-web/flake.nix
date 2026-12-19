@@ -2,15 +2,18 @@
   description = "expo web";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
   outputs =
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
+        inputs.git-hooks-nix.flakeModule
         ./expo/flake-module.nix
       ];
 
@@ -23,11 +26,13 @@
 
       perSystem =
         {
+          config,
           pkgs,
           self',
           ...
         }:
         let
+          hooks = config.pre-commit.settings;
           # The Expo web export (dist), embedded in a small Go server,
           # packaged as a from-scratch Docker image.
           dist = self'.packages.expo;
@@ -62,6 +67,8 @@
           };
         in
         {
+          pre-commit.settings.hooks.nixfmt.enable = true;
+
           packages.docker = dockerImage;
 
           checks.docker-size = pkgs.runCommand "expo-minimal-web-docker-size-check" { } ''
@@ -73,12 +80,20 @@
           '';
 
           devShells.default = pkgs.mkShell {
-            packages = with pkgs; [
-              go
-              gopls
-              gotools
-              go-tools
-            ];
+            packages =
+              (with pkgs; [
+                go
+                gopls
+                gotools
+                go-tools
+              ])
+              ++ hooks.enabledPackages;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
           };
         };
     };

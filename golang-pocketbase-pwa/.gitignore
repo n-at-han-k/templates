@@ -5,3 +5,4 @@ tmp/*
 tmp/.keep
 pocketbase
 node_modules/
+.pre-commit-config.yaml

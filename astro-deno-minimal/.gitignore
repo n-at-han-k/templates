@@ -26,3 +26,4 @@ pnpm-debug.log*
 # direnv / Nix
 .direnv/
 
+.pre-commit-config.yaml

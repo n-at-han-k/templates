@@ -1,33 +1,30 @@
 {
   description = "Expo web build for the native app";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    inputs@{ flake-parts, ... }:
     let
       nodeVersion = 24;
-
-      supportedSystems = [
+    in
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"
         "aarch64-darwin"
       ];
-      forEachSupportedSystem =
-        f:
-        nixpkgs.lib.genAttrs supportedSystems (
-          system:
-          f {
-            inherit system;
-            pkgs = import nixpkgs { inherit system; };
-          }
-        );
-    in
-    {
-      packages = forEachSupportedSystem (
-        { pkgs, system }:
+      perSystem =
+        { config, pkgs, ... }:
         let
+          hooks = config.pre-commit.settings;
           nodejs = pkgs."nodejs_${toString nodeVersion}";
           web = pkgs.buildNpmPackage {
             pname = "native-web";
@@ -68,18 +65,20 @@
           };
         in
         {
-          inherit web;
-          default = web;
-        }
-      );
-
-      devShells = forEachSupportedSystem (
-        { pkgs, system }:
-        {
-          default = pkgs.mkShellNoCC {
-            packages = [ pkgs."nodejs_${toString nodeVersion}" ];
+          pre-commit.settings.hooks.nixfmt.enable = true;
+          packages = {
+            inherit web;
+            default = web;
           };
-        }
-      );
+          devShells.default = pkgs.mkShellNoCC {
+            packages = [ nodejs ] ++ hooks.enabledPackages;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
+          };
+        };
     };
 }

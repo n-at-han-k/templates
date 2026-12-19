@@ -6,3 +6,4 @@ target/
 
 # Misc
 .direnv
+.pre-commit-config.yaml

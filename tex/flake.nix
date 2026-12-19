@@ -1,26 +1,45 @@
 {
   description = "A very basic flake";
 
-  inputs.utils.url = "github:numtide/flake-utils";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
-  outputs = {
-    self,
-    nixpkgs,
-    utils,
-  }:
-    utils.lib.eachDefaultSystem (
-      system: let
-        pkgs = import nixpkgs {inherit system;};
-      in {
-        # Used by `nix develop`
-        devShells.default = pkgs.mkShell rec {
+  outputs =
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      perSystem =
+        { config, pkgs, ... }:
+        let
+          hooks = config.pre-commit.settings;
           buildInputs = with pkgs; [
             just
             tectonic
           ];
-
-          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
+        in
+        {
+          pre-commit.settings.hooks.nixfmt.enable = true;
+          devShells.default = pkgs.mkShell {
+            inherit buildInputs;
+            packages = hooks.enabledPackages;
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
+          };
         };
-      }
-    );
+    };
 }

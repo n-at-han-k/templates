@@ -2,43 +2,40 @@
   description = "A simple Go package";
 
   # Nixpkgs / NixOS version to use.
-  inputs.nixpkgs.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    inputs@{ self, flake-parts, ... }:
     let
-
       # to work with older version of flakes
       lastModifiedDate = self.lastModifiedDate or self.lastModified or "19700101";
 
       # Generate a user-friendly version number.
       version = builtins.substring 0 8 lastModifiedDate;
-
-      # System types to support.
-      supportedSystems = [
+    in
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
         "x86_64-linux"
         "x86_64-darwin"
         "aarch64-linux"
         "aarch64-darwin"
       ];
-
-      # Helper function to generate an attrset '{ x86_64-linux = f "x86_64-linux"; ... }'.
-      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
-
-      # Nixpkgs instantiated for supported system types.
-      nixpkgsFor = forAllSystems (system: import nixpkgs { inherit system; });
-
-    in
-    {
-
-      # Provide some binary packages for selected system types.
-      packages = forAllSystems (
-        system:
+      perSystem =
+        { config, pkgs, self', ... }:
         let
-          pkgs = nixpkgsFor.${system};
+          hooks = config.pre-commit.settings;
         in
-        rec {
-          go-hello = pkgs.buildGoModule {
+        {
+          pre-commit.settings.hooks.nixfmt.enable = true;
+
+          # Provide some binary packages for selected system types.
+          packages.go-hello = pkgs.buildGoModule {
             pname = "go-hello";
             inherit version;
             # In 'nix develop', we don't need a copy of the source tree
@@ -61,26 +58,24 @@
           # The default package for 'nix build'. This makes sense if the
           # flake provides only one package or there is a clear "main"
           # package.
-          default = go-hello;
-        }
-      );
+          packages.default = self'.packages.go-hello;
 
-      # Add dependencies that are only needed for development
-      devShells = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgsFor.${system};
-        in
-        {
-          default = pkgs.mkShell {
+          # Add dependencies that are only needed for development
+          devShells.default = pkgs.mkShell {
             buildInputs = with pkgs; [
               go
               gopls
               gotools
               go-tools
             ];
+            packages = hooks.enabledPackages;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
           };
-        }
-      );
+        };
     };
 }

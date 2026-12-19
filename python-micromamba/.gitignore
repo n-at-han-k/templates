@@ -1,3 +1,4 @@
 result/
 .direnv/
 .mamba/
+.pre-commit-config.yaml

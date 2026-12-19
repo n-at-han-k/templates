@@ -2,18 +2,26 @@
   description = "Dark PWA - preact-iso SSR";
 
   inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
-  outputs = { self, nixpkgs }:
-    let
-      supportedSystems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
-      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
-    in
-    {
-      packages = forAllSystems (system:
+  outputs =
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      perSystem =
+        { config, pkgs, self', ... }:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
+          hooks = config.pre-commit.settings;
 
           # Vite build (client + SSR bundle + PWA). dist/ is the build output.
           web = pkgs.buildNpmPackage {
@@ -32,8 +40,10 @@
             '';
           };
         in
-        rec {
-          dark-pwa = pkgs.buildGoModule {
+        {
+          pre-commit.settings.hooks.nixfmt.enable = true;
+
+          packages.dark-pwa = pkgs.buildGoModule {
             pname = "dark-pwa";
             version = "0.1.0";
             src = ./.;
@@ -54,24 +64,30 @@
             nativeBuildInputs = [ pkgs.makeWrapper ];
           };
 
-          default = dark-pwa;
-        });
+          packages.default = self'.packages.dark-pwa;
 
-      apps = forAllSystems (system: {
-        default = {
-          type = "app";
-          program = "${self.packages.${system}.default}/bin/dark-pwa";
-        };
-      });
-
-      devShells = forAllSystems (system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        {
-          default = pkgs.mkShell {
-            packages = with pkgs; [ go gopls gotools go-tools nodejs_22 ];
+          apps.default = {
+            type = "app";
+            program = "${self'.packages.default}/bin/dark-pwa";
           };
-        });
+
+          devShells.default = pkgs.mkShell {
+            packages =
+              (with pkgs; [
+                go
+                gopls
+                gotools
+                go-tools
+                nodejs_22
+              ])
+              ++ hooks.enabledPackages;
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+            '';
+          };
+        };
     };
 }

@@ -2,51 +2,73 @@
   description = "ruby-minimal";
 
   inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    git-hooks-nix.inputs.nixpkgs.follows = "nixpkgs";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
-        pkgs = nixpkgs.legacyPackages.${system};
+  outputs =
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.git-hooks-nix.flakeModule ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      perSystem =
+        { config, pkgs, ... }:
+        let
+          hooks = config.pre-commit.settings;
+          gemset = import ./gemset.nix;
 
-        gemset = import ./gemset.nix;
+          gems = pkgs.bundlerEnv {
+            name = "default-gems";
+            ruby = pkgs.ruby_4_0;
+            gemfile = ./Gemfile;
+            lockfile = ./Gemfile.lock;
+            groups = [
+              "default"
+              "development"
+            ];
+            gemset = gemset;
+          };
+        in
+        {
+          pre-commit.settings.hooks.nixfmt.enable = true;
+          packages.default = gems;
 
-        gems = pkgs.bundlerEnv {
-          name = "default-gems";
-          ruby = pkgs.ruby_4_0;
-          gemfile = ./Gemfile;
-          lockfile = ./Gemfile.lock;
-          groups = [ "default" "development" ];
-          gemset = gemset;
+          devShells.default = pkgs.mkShell {
+            nativeBuildInputs = with pkgs; [
+              pkg-config
+            ];
+
+            buildInputs = with pkgs; [
+              bundix
+              gems
+              gems.wrappedRuby
+            ];
+
+            packages = hooks.enabledPackages;
+
+            shellHook = ''
+              ln -sfn ${hooks.configFile} .pre-commit-config.yaml
+              ${hooks.package}/bin/prek install \
+                --git-dir "$(git rev-parse --path-format=absolute --git-common-dir)" \
+                -c .pre-commit-config.yaml -t pre-commit >/dev/null
+              export GEM_PATH="${gems}/${pkgs.ruby_4_0.gemPath}"''${GEM_PATH:+:$GEM_PATH}
+              export BUNDLE_FORCE_RUBY_PLATFORM=false
+              export BUNDLE_GEMFILE="$PWD/Gemfile"
+              export BUNDLE_FROZEN=false
+              export PATH="$PWD/build:$PWD/bin:$PWD/hack:$PATH"
+
+              if [ -n "''${ZSH_VERSION:-}" ]; then
+                alias rake='noglob rake'
+              fi
+            '';
+          };
         };
-      in
-      {
-        defaultPackage = gems;
-
-        devShells.default = pkgs.mkShell {
-          nativeBuildInputs = with pkgs; [
-            pkg-config
-          ];
-
-          buildInputs = with pkgs; [
-            bundix
-            gems
-            gems.wrappedRuby
-          ];
-
-          shellHook = ''
-            export GEM_PATH="${gems}/${pkgs.ruby_4_0.gemPath}"''${GEM_PATH:+:$GEM_PATH}
-            export BUNDLE_FORCE_RUBY_PLATFORM=false
-            export BUNDLE_GEMFILE="$PWD/Gemfile"
-            export BUNDLE_FROZEN=false
-            export PATH="$PWD/build:$PWD/bin:$PWD/hack:$PATH"
-
-            if [ -n "''${ZSH_VERSION:-}" ]; then
-              alias rake='noglob rake'
-            fi
-          '';
-        };
-      });
+    };
 }
