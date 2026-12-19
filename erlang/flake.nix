@@ -32,7 +32,7 @@
           devShells.default = pkgs.mkShell {
             packages =
               (with pkgs; [
-                erlang
+                beamPackages.erlang
                 rebar3
                 erlang-language-platform
               ])

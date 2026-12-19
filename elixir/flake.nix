@@ -33,7 +33,7 @@
             packages =
               (with pkgs; [
                 elixir
-                erlang
+                beamPackages.erlang
                 elixir-ls
                 rebar3
               ])
